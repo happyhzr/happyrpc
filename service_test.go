@@ -1,0 +1,41 @@
+package happyrpc
+
+import (
+	"reflect"
+	"testing"
+)
+
+type Foo int
+
+type Args struct {
+	Num1 int
+	Num2 int
+}
+
+func (f Foo) Sum(args Args, reply *int) error {
+	*reply = args.Num1 + args.Num2
+	return nil
+}
+
+func (f Foo) sum(args Args, reply *int) error {
+	*reply = args.Num1 + args.Num2
+	return nil
+}
+
+func _assert(t *testing.T, condition bool, msg string, v ...any) {
+	if !condition {
+		t.Fatalf("assertion failed:"+msg, v...)
+	}
+}
+
+func TestNewService(t *testing.T) {
+	var foo Foo
+	s := newService(&foo)
+	mType := s.method["Sum"]
+	argv := mType.newArgv()
+	replyv := mType.newReplyv()
+	argv.Set(reflect.ValueOf(Args{Num1: 1, Num2: 3}))
+	err := s.call(mType, argv, replyv)
+	ok := err == nil && *replyv.Interface().(*int) == 4 && mType.NumCalls() == 1
+	_assert(t, ok, "failed to call Foo.Sum")
+}
