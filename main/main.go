@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net"
 	"sync"
@@ -49,9 +50,10 @@ func main() {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
+			ctx := context.Background()
 			args := &Args{Num1: i, Num2: i * i}
 			var reply int
-			err := client.Call("Foo.Sum", args, &reply)
+			err := client.Call(ctx, "Foo.Sum", args, &reply)
 			if err != nil {
 				log.Fatal("call Foo.Sum error:", err)
 			}
