@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/http"
 	"sync"
 	"time"
 
@@ -28,19 +29,23 @@ func startServer(addr chan string) {
 	if err != nil {
 		log.Fatal("register error:", err)
 	}
-	l, err := net.Listen("tcp", ":0")
+	happyrpc.HandleHTTP()
+	l, err := net.Listen("tcp", ":9999")
 	if err != nil {
 		log.Fatal("network error:", err)
 	}
 	log.Println("start rpc server on", l.Addr())
 	addr <- l.Addr().String()
-	happyrpc.Accept(l)
+	log.Fatal(http.Serve(l, nil))
 }
 
 func main() {
 	addr := make(chan string)
 	go startServer(addr)
-	client, _ := happyrpc.Dial("tcp", <-addr)
+	client, err := happyrpc.DialHTTP("tcp", <-addr)
+	if err != nil {
+		log.Fatal(err)
+	}
 	defer func() {
 		client.Close()
 	}()
@@ -61,4 +66,5 @@ func main() {
 		}(i)
 	}
 	wg.Wait()
+	time.Sleep(time.Second * 10)
 }

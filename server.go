@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/http"
 	"reflect"
 	"strings"
 	"sync"
@@ -16,6 +17,9 @@ import (
 )
 
 const MagicNumber = 0x3bef5c
+const connected = "200 Connected to Happy RPC"
+const defaultRPCPath = "/_happyrpc"
+const defaultDebugPath = "/debug/happyrpc"
 
 type Option struct {
 	MagicNumber    int
@@ -208,4 +212,30 @@ func (s *Server) findService(serviceMethod string) (*service, *methodType, error
 		return nil, nil, errors.New("rpc server: can't find method " + methodName)
 	}
 	return svc, mtype, nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	if req.Method != "CONNECT" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		io.WriteString(w, "405 must CONNECT\n")
+		return
+	}
+	conn, _, err := w.(http.Hijacker).Hijack()
+	if err != nil {
+		log.Print("rpc hijacking ", req.RemoteAddr, ": ", err.Error())
+		return
+	}
+	io.WriteString(conn, "HTTP/1.1 "+connected+"\n\n")
+	s.ServeConn(conn)
+}
+
+func (s *Server) HandleHTTP() {
+	http.Handle(defaultRPCPath, s)
+	http.Handle(defaultDebugPath, &debugHTTP{s})
+	log.Println("rpc server debug path:", defaultDebugPath)
+}
+
+func HandleHTTP() {
+	DefaultServer.HandleHTTP()
 }
